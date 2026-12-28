@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线路车辆自编号录入比对</title>
+<style>
+:root{
+  --ink:#0f172a;
+  --ink2:#334155;
+  --muted:#64748b;
+  --hair:#e6eaf2;
+  --undone-bd:#f08c00;
+  --undone-bg:#fffaf0;
+  --undone-fg:#b45309;
+  --extra-bd:#37b24d;
+  --extra-bg:#ecfaf0;
+  --extra-fg:#1f7a3c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei',system-ui,sans-serif;
+  color:var(--ink);
+  background-color:#f2f5fa;
+  background-image:
+    radial-gradient(900px 480px at 8% -10%, rgba(20,58,125,.11), transparent 62%),
+    radial-gradient(760px 430px at 94% 0%, rgba(107,63,160,.10), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(15,23,42,.028) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(15,23,42,.028) 0 1px, transparent 1px 28px),
+    linear-gradient(180deg,#f8fafd 0%,#eaeff8 100%);
+  min-height:100vh;
+  padding:30px 18px 60px;
+  -webkit-font-smoothing:antialiased;
+}
+.shell{max-width:1160px;margin:0 auto}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+.hero h1{margin:0 0 9px;font-size:clamp(22px,3vw,30px);font-weight:800;letter-spacing:.01em}
+.hero .sub{margin:0;max-width:660px;font-size:15px;line-height:1.7;color:var(--ink2)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--hair);border-radius:12px;background:rgba(255,255,255,.85);backdrop-filter:blur(6px)}
+.lg{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--ink2)}
+.lg i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.lg i.u{border:1.5px dashed var(--undone-bd);background:var(--undone-bg)}
+.lg i.r{background:#143a7d}
+.lg i.e{border:1.5px solid var(--extra-bd);background:var(--extra-bg)}
+#app{display:grid;grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:18px;align-items:start}
+.card{
+  background:#fff;border:1px solid var(--hair);border-radius:14px;overflow:hidden;
+  box-shadow:0 1px 2px rgba(15,23,42,.05),0 10px 26px -20px rgba(15,23,42,.45);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;background:var(--c)}
+.card-head h2{margin:0;color:#fff;font-size:17px;font-weight:700;letter-spacing:.07em;font-variant-numeric:tabular-nums}
+.badge-all{padding:4px 11px;border-radius:999px;background:#fff;color:#1f7a3c;font-size:12.5px;font-weight:700;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--hair)}
+.stat{padding:11px 13px;border-right:1px solid var(--hair)}
+.stat:last-child{border-right:0}
+.stat .k{font-size:12px;color:var(--muted);letter-spacing:.05em;white-space:nowrap}
+.stat .v{margin-top:3px;font-size:21px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat.undone .v{color:var(--undone-fg)}
+.stat.extra .v{color:var(--extra-fg)}
+.tags{display:flex;flex-wrap:wrap;gap:9px;padding:15px 16px 4px}
+.empty{font-size:13.5px;color:var(--muted);padding:8px 2px}
+.chip{
+  padding:6px 13px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;user-select:none;
+  font-variant-numeric:tabular-nums;transition:transform .12s cubic-bezier(.2,.8,.2,1),box-shadow .12s;
+}
+.chip:hover{transform:translateY(-1px)}
+.chip:active{transform:scale(.95)}
+.chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.chip.undone{border:1.5px dashed var(--undone-bd);background:var(--undone-bg);color:var(--undone-fg)}
+.chip.undone:hover{box-shadow:0 5px 14px -8px rgba(240,140,0,.9)}
+.chip.rec{border:1.5px solid var(--c);background:var(--c);color:#fff}
+.chip.rec:hover{box-shadow:0 5px 14px -8px rgba(15,23,42,.7)}
+.chip.extra{border:1.5px solid var(--extra-bd);background:var(--extra-bg);color:var(--extra-fg)}
+.chip.extra:hover{box-shadow:0 5px 14px -8px rgba(55,178,77,.9)}
+.foot{padding:14px 16px 16px}
+.add-btn{
+  width:100%;padding:10px;border:1.5px dashed #cbd5e1;border-radius:10px;background:#f8fafc;color:#3f4d63;
+  font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s,background .15s;
+}
+.add-btn:hover{border-color:var(--c);color:var(--c);background:#fff}
+.add-row{display:flex;gap:8px}
+.add-row input{
+  flex:1 1 auto;min-width:0;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:10px;background:#fff;
+  font-family:inherit;font-size:15px;color:var(--ink);outline:none;font-variant-numeric:tabular-nums;
+}
+.add-row input:focus{border-color:var(--c)}
+.add-row .ok{padding:0 16px;border:0;border-radius:10px;background:var(--c);color:#fff;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.add-row .cancel{padding:0 13px;border:1.5px solid #cbd5e1;border-radius:10px;background:#fff;color:#475569;font-family:inherit;font-size:14px;cursor:pointer}
+#toast{
+  position:fixed;left:50%;top:22px;z-index:99;padding:10px 18px;border-radius:10px;background:#0f172a;color:#fff;
+  font-size:14px;box-shadow:0 12px 32px -14px rgba(0,0,0,.75);opacity:0;pointer-events:none;
+  transform:translate(-50%,-10px);transition:opacity .2s,transform .2s;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes rise{from{opacity:.94;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card.intro{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.card.intro:nth-child(1){animation-delay:.02s}
+.card.intro:nth-child(2){animation-delay:.08s}
+.card.intro:nth-child(3){animation-delay:.14s}
+.card.intro:nth-child(4){animation-delay:.2s}
+@media (max-width:560px){
+  body{padding:20px 12px 48px}
+  #app{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat:nth-child(2){border-right:0}
+  .stat:nth-child(1),.stat:nth-child(2){border-bottom:1px solid var(--hair)}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="hero">
+    <div>
+      <h1>线路车辆自编号录入比对</h1>
+      <p class="sub">点击橙色虚线编号即标记为已记录，再次点击可撤销；已记录的车辆按录入先后依次排在前面，未记录的车辆排在后面。点击卡片底部「新增车辆」可录入清单之外的自编号车辆。</p>
+    </div>
+    <div class="legend">
+      <span class="lg"><i class="u"></i>未记录</span>
+      <span class="lg"><i class="r"></i>已记录</span>
+      <span class="lg"><i class="e"></i>清单外新增</span>
+    </div>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+var LINES=[
+  {id:'568',name:'568路',color:'#143a7d',codes:['2720','2717']},
+  {id:'801',name:'801路',color:'#146c43',codes:['1506','1508','1509','1577','1578']},
+  {id:'805',name:'805路',color:'#e8590c',codes:['1718','1719','1720','1724']},
+  {id:'812',name:'812路',color:'#6b3fa0',codes:['1580','1582','1583','1585','1586','1587','1588','1590','1591','1595','1599','1600']}
+];
+var KEY='bus-number-records-v1';
+var ui={openLine:null,input:''};
+var first=true;
+var app=document.getElementById('app');
+var toastEl=document.getElementById('toast');
+var toastTimer=null;
+var state=load();
+
+function blankState(){
+  var s={};
+  LINES.forEach(function(l){ s[l.id]={rec:[],extra:[]}; });
+  return s;
+}
+function load(){
+  var s=blankState();
+  var raw=null;
+  try{ raw=localStorage.getItem(KEY); }catch(e){ raw=null; }
+  if(!raw) return s;
+  try{
+    var d=JSON.parse(raw)||{};
+    LINES.forEach(function(l){
+      var v=d[l.id]||{};
+      var st=s[l.id];
+      var rec=Array.isArray(v.rec)?v.rec:[];
+      var extra=Array.isArray(v.extra)?v.extra:[];
+      rec.forEach(function(c){
+        c=String(c);
+        if(l.codes.indexOf(c)>-1&&st.rec.indexOf(c)<0) st.rec.push(c);
+      });
+      extra.forEach(function(c){
+        c=String(c);
+        if(l.codes.indexOf(c)<0&&st.extra.indexOf(c)<0) st.extra.push(c);
+      });
+    });
+  }catch(e){ return blankState(); }
+  return s;
+}
+function save(){
+  try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
+}
+function esc(v){
+  return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function numSort(arr){
+  return arr.slice().sort(function(a,b){ return Number(a)-Number(b); });
+}
+function lineById(id){
+  for(var i=0;i<LINES.length;i++){ if(LINES[i].id===id) return LINES[i]; }
+  return null;
+}
+function toast(msg){
+  if(!toastEl) return;
+  toastEl.textContent=msg;
+  toastEl.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ toastEl.classList.remove('show'); },1800);
+}
+function chipHTML(line,code,kind){
+  var cls;
+  if(kind==='extra'){ cls='extra'; }
+  else{ cls=(state[line.id].rec.indexOf(code)>-1)?'rec':'undone'; }
+  var hint=(kind==='extra')?'移除清单外车辆 '+code:(cls==='rec'?'撤销记录 ':'标记为已记录 ')+code;
+  return '<span class="chip '+cls+'" data-line="'+line.id+'" data-code="'+esc(code)+'" data-kind="'+kind
+    +'" role="button" tabindex="0" aria-label="'+esc(hint)+'">'+esc(code)+'</span>';
+}
+function cardHTML(line){
+  var st=state[line.id];
+  var total=line.codes.length;
+  var done=st.rec.length;
+  var undone=total-done;
+  var extras=numSort(st.extra);
+  var recChips=st.rec.map(function(c){ return chipHTML(line,c,'list'); }).join('');
+  var undoneChips=numSort(line.codes.filter(function(c){ return st.rec.indexOf(c)<0; })).map(function(c){ return chipHTML(line,c,'list'); }).join('');
+  var chips=recChips+undoneChips;
+  var extraChips=extras.map(function(c){ return chipHTML(line,c,'extra'); }).join('');
+  var body=(!chips&&!extraChips)?'<span class="empty">尚未录入车辆</span>':'';
+  var allDone=(total>0&&undone===0);
+  var open=(ui.openLine===line.id);
+  var foot=open
+    ? '<div class="add-row"><input class="add-input" data-line="'+line.id+'" type="text" inputmode="numeric" maxlength="6" placeholder="输入自编号" value="'+esc(ui.input)+'"><button class="ok" data-act="submit" data-line="'+line.id+'">添加</button><button class="cancel" data-act="cancel" data-line="'+line.id+'">取消</button></div>'
+    : '<button class="add-btn" data-act="open" data-line="'+line.id+'">＋ 新增车辆</button>';
+  return '<section class="card'+(first?' intro':'')+'" style="--c:'+line.color+'">'
+    +'<div class="card-head"><h2>'+line.name+'</h2>'+(allDone?'<span class="badge-all">清单车辆已全部记录</span>':'')+'</div>'
+    +'<div class="stats">'
+    +'<div class="stat"><div class="k">应录</div><div class="v">'+total+'</div></div>'
+    +'<div class="stat"><div class="k">已记录</div><div class="v">'+done+'</div></div>'
+    +'<div class="stat undone"><div class="k">未记录</div><div class="v">'+undone+'</div></div>'
+    +'<div class="stat extra"><div class="k">清单外新增</div><div class="v">'+extras.length+'</div></div>'
+    +'</div>'
+    +'<div class="tags">'+chips+extraChips+body+'</div>'
+    +'<div class="foot">'+foot+'</div>'
+    +'</section>';
+}
+function render(){
+  app.innerHTML=LINES.map(cardHTML).join('');
+  first=false;
+}
+function focusInput(){
+  var i=app.querySelector('.add-input');
+  if(i) i.focus();
+}
+function toggleChip(chip){
+  var id=chip.getAttribute('data-line');
+  var code=chip.getAttribute('data-code');
+  var kind=chip.getAttribute('data-kind');
+  var line=lineById(id);
+  var st=state[id];
+  if(!line||!st) return;
+  if(kind==='extra'){
+    var j=st.extra.indexOf(code);
+    if(j>-1){
+      st.extra.splice(j,1);
+      toast('已移除清单外车辆 '+code);
+      save(); render();
+    }
+    return;
+  }
+  var i=st.rec.indexOf(code);
+  if(i>-1){
+    st.rec.splice(i,1);
+    toast(line.name+' '+code+' 撤销记录');
+  }else{
+    st.rec.push(code);
+    toast(line.name+' '+code+' 标记为已记录');
+  }
+  save(); render();
+}
+function submitAdd(id){
+  var line=lineById(id);
+  var st=state[id];
+  if(!line||!st) return;
+  var input=app.querySelector('.add-input');
+  var code=String(input?input.value:(ui.input||'')).trim();
+  if(!code){ toast('请输入自编号'); return; }
+  if(!/^[0-9]{1,6}$/.test(code)){ toast('自编号应为 1-6 位数字'); return; }
+  if(line.codes.indexOf(code)>-1){
+    if(st.rec.indexOf(code)>-1){ toast(line.name+' '+code+' 已记录'); return; }
+    st.rec.push(code);
+    toast(line.name+' '+code+' 标记为已记录');
+  }else{
+    if(st.extra.indexOf(code)>-1){ toast('清单外新增中已存在 '+code); return; }
+    st.extra.push(code);
+    toast('已新增清单外车辆 '+code);
+  }
+  ui.input='';
+  save(); render(); focusInput();
+}
+
+app.addEventListener('click',function(e){
+  var chip=e.target.closest('.chip');
+  if(chip){ toggleChip(chip); return; }
+  var btn=e.target.closest('[data-act]');
+  if(!btn) return;
+  var act=btn.getAttribute('data-act');
+  var id=btn.getAttribute('data-line');
+  if(act==='open'){ ui.openLine=id; ui.input=''; render(); focusInput(); }
+  else if(act==='cancel'){ ui.openLine=null; ui.input=''; render(); }
+  else if(act==='submit'){ submitAdd(id); }
+});
+app.addEventListener('input',function(e){
+  if(e.target.classList&&e.target.classList.contains('add-input')) ui.input=e.target.value;
+});
+app.addEventListener('keydown',function(e){
+  var t=e.target;
+  if(t.classList&&t.classList.contains('add-input')){
+    if(e.key==='Enter'){ e.preventDefault(); submitAdd(t.getAttribute('data-line')); }
+    return;
+  }
+  if(t.classList&&t.classList.contains('chip')&&(e.key==='Enter'||e.key===' ')){
+    e.preventDefault(); toggleChip(t);
+  }
+});
+
+render();
+})();
+</script>
+</body>
+</html>
